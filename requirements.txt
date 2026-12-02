@@ -1,0 +1,15 @@
+# Pinned versions with which this code reproduces the paper's runs (Python 3.12, CUDA 12.8 build of PyTorch).
+torch==2.8.0
+torchvision==0.23.0
+timm==1.0.26
+numpy==2.3.2
+pillow==11.3.0
+PyYAML==6.0.2
+safetensors==0.7.0
+# CLIP experiments (Table 2): OpenAI's CLIP; scipy (Flowers-102 labels) and pyarrow (Stanford Cars)
+# for the zero-shot datasets.
+clip @ git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6
+ftfy==6.3.1
+regex==2026.4.4
+scipy==1.17.1
+pyarrow==26.0.1

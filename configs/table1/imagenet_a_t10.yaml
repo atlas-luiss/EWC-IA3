@@ -1,0 +1,11 @@
+# Table 1, ViT-B/16 (ImageNet-21k): ImageNet-A-100, 10 tasks of 10 classes.
+backbone: vit
+dataset: imagenet_a
+num_tasks: 10
+epochs: 40
+batch_size: 24
+ewc_lambda: 10  # regularization strength; seq_ia3 and joint_ia3 use 0
+lr: 5.0e-4
+weight_decay: 1.0e-4
+proto_temperature: 0.07
+num_workers: 4  # worker seeds drive the augmentation; keep 4 to reproduce the paper

@@ -1,0 +1,125 @@
+"""Train IA3 on one class-incremental stream and report A_T and F_T.
+
+Examples:
+    python -m ewc_ia3.train --config configs/table1/cifar100_t10.yaml
+    python -m ewc_ia3.train --config configs/table1/cifar100_t10.yaml --method seq_ia3 --seed 43
+    python -m ewc_ia3.train --config configs/table2/imagenet_r.yaml --method joint_ia3
+    python -m ewc_ia3.train --config configs/table1/cifar100_t10.yaml --set max_tasks=2 epochs=1
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from pathlib import Path
+
+import torch
+from torchvision.datasets.folder import IMG_EXTENSIONS
+
+from .config import METHODS, Config, load_config, parse_overrides
+
+# Training and test images in the file lists of splits/.
+SPLIT_SIZES = {"imagenet_r": {"train": 24000, "test": 6000}, "imagenet_a": {"train": 4839, "test": 1164}}
+
+
+def count_images(folder: Path) -> int:
+    """Count the images that torchvision's ImageFolder loads from ``folder/<class>/``."""
+    return sum(file.suffix.lower() in IMG_EXTENSIONS
+               for class_dir in folder.iterdir() if class_dir.is_dir() for file in class_dir.iterdir())
+
+
+def check_inputs(cfg: Config) -> None:
+    """Fail before anything is written if the data or the checkpoint of the run is missing or incomplete."""
+    root = cfg.data_root
+    prepare = f"`python scripts/prepare_data.py {cfg.dataset.replace('_', '-')}` (same --data-dir)"
+    if cfg.dataset == "cifar100":
+        ready = (root / "cifar-100-python").is_dir()
+    else:
+        ready = (root / "train").is_dir() and (root / "test").is_dir()
+    if not ready:
+        raise SystemExit(f"{root} not found. Prepare it with {prepare}.")
+    if cfg.dataset in SPLIT_SIZES:  # an interrupted preparation leaves fewer images
+        found = {split: count_images(root / split) for split in ("train", "test")}
+        listed = SPLIT_SIZES[cfg.dataset]
+        if found != listed:
+            raise SystemExit(f"{root} holds {found['train']:,} training and {found['test']:,} test images, not "
+                             f"{listed['train']:,} and {listed['test']:,}. Prepare it again with {prepare}.")
+    if cfg.backbone == "vit" and not Path(cfg.checkpoint).is_file():
+        raise SystemExit(f"{cfg.checkpoint} not found. Download it with `python scripts/download_checkpoint.py`.")
+    if cfg.backbone == "clip" and cfg.zero_shot:
+        from .zero_shot import check_zero_shot_data
+
+        try:
+            check_zero_shot_data(cfg.zero_shot_root, cfg.zero_shot_datasets)
+        except FileNotFoundError as error:
+            raise SystemExit(str(error)) from None
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="python -m ewc_ia3.train",
+                                     description="Train an IA3 adapter on a class-incremental stream (EWC-IA3, "
+                                                 "Seq-IA3 or Joint-IA3) and report A_T and F_T.")
+    parser.add_argument("--config", required=True, help="YAML config, e.g., configs/table1/cifar100_t10.yaml")
+    parser.add_argument("--method", choices=METHODS, help="ewc_ia3 (default), seq_ia3 or joint_ia3")
+    parser.add_argument("--seed", type=int, help="random seed (default: 42)")
+    parser.add_argument("--data-dir", help="directory with the prepared datasets (default: data)")
+    parser.add_argument("--checkpoint", help="ViT-B/16 ImageNet-21k weights, ViT configs only "
+                        "(default: checkpoints/vit_base_patch16_224.augreg_in21k.safetensors)")
+    parser.add_argument("--output-dir",
+                        help="results go to OUTPUT_DIR/<config>/<method>/seed<seed> (default: outputs)")
+    parser.add_argument("--set", nargs="+", action="extend", metavar="KEY=VALUE",
+                        help="override config keys (see ewc_ia3/config.py); can be repeated")
+    args = parser.parse_args(argv)
+
+    if not Path(args.config).is_file():
+        raise SystemExit(f"{args.config} not found; the configs are in configs/table1 and configs/table2.")
+    try:
+        overrides = parse_overrides(args.set or [])
+        for key in ("method", "seed", "data_dir", "checkpoint", "output_dir"):
+            if getattr(args, key) is not None:
+                overrides[key] = getattr(args, key)
+        cfg = load_config(args.config, overrides)
+    except ValueError as error:  # an unknown key or an invalid value
+        raise SystemExit(f"{args.config}: {error}") from None
+    check_inputs(cfg)
+
+    run_dir = Path(cfg.output_dir).expanduser() / Path(args.config).stem / cfg.method / f"seed{cfg.seed}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "results.json").unlink(missing_ok=True)  # an interrupted run leaves no earlier results
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(message)s",
+        datefmt="%H:%M:%S",
+        handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler(run_dir / "log.txt", mode="w")],
+        force=True,
+    )
+    log = logging.getLogger("ewc_ia3")
+    log.info(f"Config: {cfg.to_dict()}")
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        device_name = f"{torch.cuda.get_device_name(device)}, PyTorch {torch.__version__}, CUDA {torch.version.cuda}"
+    else:
+        device_name = f"CPU, PyTorch {torch.__version__}"
+        log.warning("No GPU found: running on the CPU, which is very slow (the paper used one A100 per run).")
+    log.info(f"Device: {device_name}")
+    if cfg.backbone == "vit":
+        from .vision import run
+    else:
+        from .multimodal import run
+    results = run(cfg, device)
+
+    results = {"config": cfg.to_dict(), "device": device_name, **results}
+    if device.type == "cuda":
+        results["peak_gpu_memory_gb"] = round(torch.cuda.max_memory_allocated(device) / 2**30, 2)
+        log.info(f"Peak GPU memory: {results['peak_gpu_memory_gb']:.2f} GB")
+    (run_dir / "results.json").write_text(json.dumps(results, indent=2) + "\n")
+    summary = f"A_T = {results['final_avg_accuracy']:.2f}%, F_T = {results['final_avg_forgetting']:.2f}%"
+    if "zero_shot_average" in results:
+        summary += f", zero-shot average = {results['zero_shot_average']:.2f}%"
+    log.info(f"Final: {summary} ({run_dir / 'results.json'})")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,100 @@
+stingray
+goldfinch, Carduelis carduelis
+junco, snowbird
+robin, American robin, Turdus migratorius
+jay
+bald eagle, American eagle, Haliaeetus leucocephalus
+vulture
+eft
+bullfrog, Rana catesbeiana
+box turtle, box tortoise
+common iguana, iguana, Iguana iguana
+agama
+African chameleon, Chamaeleo chamaeleon
+American alligator, Alligator mississipiensis
+garter snake, grass snake
+harvestman, daddy longlegs, Phalangium opilio
+scorpion
+tarantula
+centipede
+sulphur-crested cockatoo, Kakatoe galerita, Cacatua galerita
+lorikeet
+hummingbird
+toucan
+drake
+goose
+jellyfish
+sea anemone, anemone
+flatworm, platyhelminth
+snail
+crayfish, crawfish, crawdad, crawdaddy
+hermit crab
+flamingo
+American egret, great white heron, Egretta albus
+pelican
+sea lion
+Rottweiler
+red fox, Vulpes vulpes
+Persian cat
+lynx, catamount
+lion, king of beasts, Panthera leo
+American black bear, black bear, Ursus americanus, Euarctos americanus
+mongoose
+ladybug, ladybeetle, lady beetle, ladybird, ladybird beetle
+fly
+bee
+ant, emmet, pismire
+grasshopper, hopper
+walking stick, walkingstick, stick insect
+cockroach, roach
+mantis, mantid
+leafhopper
+dragonfly, darning needle, devil's darning needle, sewing needle, snake feeder, snake doctor, mosquito hawk, skeeter hawk
+monarch, monarch butterfly, milkweed butterfly, Danaus plexippus
+cabbage butterfly
+lycaenid, lycaenid butterfly
+starfish, sea star
+wood rabbit, cottontail, cottontail rabbit
+porcupine, hedgehog
+fox squirrel, eastern fox squirrel, Sciurus niger
+skunk, polecat, wood pussy
+African elephant, Loxodonta africana
+puffer, pufferfish, blowfish, globefish
+balance beam, beam
+balloon
+barrow, garden cart, lawn cart, wheelbarrow
+basketball
+beacon, lighthouse, beacon light, pharos
+bow tie, bow-tie, bowtie
+broom
+candle, taper, wax light
+chain
+cowboy boot
+envelope
+flagpole, flagstaff
+fountain
+goblet
+jeep, landrover
+kimono
+lighter, light, igniter, ignitor
+manhole cover
+mask
+mitten
+saltshaker, salt shaker
+sandal
+school bus
+spider web, spider's web
+steam locomotive
+studio couch, day bed
+suspension bridge
+tank, army tank, armored combat vehicle, armoured combat vehicle
+teddy, teddy bear
+umbrella
+volleyball
+water tower
+wine bottle
+cucumber, cuke
+bell pepper
+mushroom
+pomegranate
+bubble

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+data/
+checkpoints/
+outputs/
+.venv/
+slurm-*.out
+*.part
+.DS_Store
+.ruff_cache/

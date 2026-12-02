@@ -1,0 +1,11 @@
+# Table 2, CLIP ViT-B/16: ImageNet-A-100, 10 tasks of 10 classes.
+backbone: clip
+dataset: imagenet_a
+num_tasks: 10
+epochs: 10
+batch_size: 128
+ewc_lambda: 3  # regularization strength; seq_ia3 and joint_ia3 use 0
+lr: 5.0e-4
+weight_decay: 1.0e-4
+prompt_template: "a good photo of a {}."
+num_workers: 4  # worker seeds drive the augmentation; keep 4 to reproduce the paper
