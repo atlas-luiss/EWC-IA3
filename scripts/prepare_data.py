@@ -7,13 +7,14 @@
     python scripts/prepare_data.py imagenet-r --verify-only
     python scripts/prepare_data.py zero-shot
 
-ImageNet-R and ImageNet-A-100 are extracted into ``<data-dir>/<name>/{train,test}/<wnid>/`` from
-the official archives, following the file lists in ``splits/``. The checksum of each list and a
-SHA-256 digest of the extracted images are checked, so the data are identical to those used for
-the paper. ``--verify-only`` checks an existing folder without extracting.
+ImageNet-R and ImageNet-A-100 are extracted from the official archives into
+<data-dir>/{imagenet-r,imagenet-a-top100}/{train,test}/<WordNet ID>/, following the file lists in
+splits/. The checksum of each list and a SHA-256 digest of the extracted images are checked, so
+the data are identical to those used for the paper. --verify-only checks an existing folder
+without extracting.
 
-``zero-shot`` prepares the test splits of the five zero-shot transfer datasets of Table 2 in
-``<data-dir>/zero_shot``: Food-101, Oxford-IIIT Pets, Flowers-102 and DTD are downloaded with
+zero-shot prepares the test splits of the five zero-shot transfer datasets of Table 2 in
+<data-dir>/zero_shot: Food-101, Oxford-IIIT Pets, Flowers-102 and DTD are downloaded with
 torchvision (which fetches each full archive; only the test splits are used) and the Stanford
 Cars test split from the Hugging Face Hub.
 """
@@ -24,6 +25,7 @@ import hashlib
 import os
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -85,7 +87,8 @@ def extract(tar_path: Path, mapping: dict[str, str], out: Path) -> None:
     try:
         tar = tarfile.open(tar_path)
     except (tarfile.ReadError, EOFError) as error:
-        raise SystemExit(f"{tar_path} is not a readable archive ({error}); delete it and run again.") from None
+        raise SystemExit(f"{tar_path} is not a readable archive ({error}). Delete it and run again without "
+                         "--tar to download the official archive.") from None
     with tar:
         for member in tar:
             if not member.isfile():
@@ -99,8 +102,9 @@ def extract(tar_path: Path, mapping: dict[str, str], out: Path) -> None:
             target.write_bytes(tar.extractfile(member).read())
             found += 1
     if found != len(mapping):
-        raise SystemExit(f"{tar_path} contains {found} of the {len(mapping)} listed images: it is incomplete or not "
-                         "the official archive. Delete it and run again.")
+        raise SystemExit(f"{tar_path} contains {found:,} of the {len(mapping):,} listed images: it is incomplete "
+                         "or not the official archive. Delete it and run again without --tar to download the "
+                         "official archive.")
 
 
 def content_digest(out: Path, mapping: dict[str, str]) -> str:
@@ -111,13 +115,13 @@ def content_digest(out: Path, mapping: dict[str, str]) -> str:
             folder = out / split / wnid
             if not folder.is_dir():
                 continue
-            for name in sorted(os.listdir(folder)):
+            for name in sorted(n for n in os.listdir(folder) if n != ".DS_Store"):  # Finder's folder metadata
                 key = f"{wnid}/{name}"
                 if mapping.get(key) != split:
                     raise SystemExit(f"Unexpected file {folder / name}: delete {out} and prepare it again.")
                 rows.append(f"{split}/{key}\t{sha256_bytes((folder / name).read_bytes())}\n")
     if len(rows) != len(mapping):
-        raise SystemExit(f"{out} holds {len(rows)} of the {len(mapping)} listed images: delete it and prepare it "
+        raise SystemExit(f"{out} holds {len(rows):,} of the {len(mapping):,} listed images: delete it and prepare it "
                          "again (without --verify-only).")
     return sha256_bytes("".join(sorted(rows)).encode())
 
@@ -135,14 +139,14 @@ def prepare_split(name: str, data_dir: Path, tar_path: Path | None, verify_only:
                 download(spec["url"], tar_path)
         if not tar_path.is_file():
             raise SystemExit(f"{tar_path} not found: check the --tar path.")
-        print(f"Extracting {len(mapping)} images from {tar_path} into {out}")
+        print(f"Extracting {len(mapping):,} images from {tar_path} into {out}")
         extract(tar_path, mapping, out)
     digest = content_digest(out, mapping)
     if digest != spec["content_sha256"]:
         raise SystemExit(f"The images in {out} differ from those of the paper (content digest mismatch): delete "
                          "it and prepare it again.")
     counts = {s: sum(1 for v in mapping.values() if v == s) for s in ("train", "test")}
-    print(f"{out}: {counts['train']} train and {counts['test']} test images, content verified.")
+    print(f"{out}: {counts['train']:,} training and {counts['test']:,} test images, content verified.")
 
 
 def prepare_cifar100(data_dir: Path) -> None:
@@ -164,24 +168,27 @@ def prepare_zero_shot(data_dir: Path) -> None:
         # leaves a dataset whose split file or some of whose images are missing.
         try:
             dataset, classes = zero_shot_dataset(name, root, transform=None, download=True)
-        except RuntimeError as error:  # a failed download or checksum
-            raise SystemExit(f"{name}: {error}") from None
         except FileNotFoundError as error:
             raise SystemExit(f"{root / name} lacks {error.filename} (an interrupted extraction). "
                              f"Delete {root / name} and run the script again.") from None
+        except (RuntimeError, urllib.error.URLError) as error:  # a failed download or checksum
+            raise SystemExit(f"{name}: {str(error).rstrip('.')}. Run the script again.") from None
         missing = missing_images(dataset)
         if missing:
             raise SystemExit(f"{root / name} lacks {missing} of its {len(dataset)} test images (an interrupted "
                              f"extraction). Delete {root / name} and run the script again.")
-        print(f"{root}: {name} test split ready ({len(dataset)} images, {len(classes)} classes).")
+        print(f"{root}: {name} test split ready ({len(dataset):,} images, {len(classes)} classes).")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("dataset", choices=["cifar100", "imagenet-r", "imagenet-a", "zero-shot"])
-    parser.add_argument("--data-dir", default="data", help="folder of the prepared datasets (default: data)")
-    parser.add_argument("--tar", type=Path, help="official archive, if already downloaded")
-    parser.add_argument("--verify-only", action="store_true", help="only verify an existing folder")
+    parser.add_argument("dataset", choices=["cifar100", "imagenet-r", "imagenet-a", "zero-shot"],
+                        help="dataset to prepare; zero-shot is needed only for the CLIP runs of Table 2")
+    parser.add_argument("--data-dir", default="data", help="folder for the prepared datasets (default: data)")
+    parser.add_argument("--tar", type=Path, help="the official imagenet-r.tar or imagenet-a.tar, if already downloaded")
+    parser.add_argument("--verify-only", action="store_true",
+                        help="check an extracted ImageNet-R or ImageNet-A-100 folder without downloading or "
+                             "extracting")
     args = parser.parse_args()
     if args.dataset in ("cifar100", "zero-shot") and (args.tar or args.verify_only):
         parser.error("--tar and --verify-only apply to imagenet-r and imagenet-a only")

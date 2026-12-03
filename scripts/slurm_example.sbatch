@@ -22,5 +22,5 @@ export TMPDIR="/dev/shm/ewc-ia3-${SLURM_JOB_ID:?}"
 mkdir -p "${TMPDIR}"
 trap 'rm -rf "${TMPDIR}"' EXIT
 
-# Activate your environment here, e.g.: source <path-to-venv>/bin/activate
+# Activate your environment here, e.g.: source .venv/bin/activate
 bash scripts/run_table.sh "${TABLE:-table1}" "${STREAM:-cifar100_t10}" "${METHOD:-ewc_ia3}" ${SEEDS:-42 43 44}

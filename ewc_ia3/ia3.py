@@ -3,16 +3,19 @@
 An IA3 gate rescales channel i of an activation h by exp(a_i). The log-scales a are the only
 trainable parameters; they start at zero, so the adapted model starts as the pre-trained one.
 In every Transformer block we gate the query, key and value outputs, the output of the
-attention projection, the hidden activation of the feed-forward network (after its
+attention output projection, the hidden activation of the feed-forward network (after its
 non-linearity) and the output of the feed-forward network. This gives 82,944 parameters on
 ViT-B/16 and 138,240 on CLIP ViT-B/16 (image and text encoders).
 
-Because a_i enters multiplicatively, the gradient of a loss with respect to a_i is
+Because channel i is scaled by exp(a_i), the gradient of a loss with respect to a_i is
 sum_p h'_{p,i} * dL/dh'_{p,i}, where h' = exp(a) * h is the gated activation and p runs over the
 positions (tokens) that share a_i. Each gate evaluates this sum separately for every example n
 of the batch, from the activation gradients of an ordinary backward pass, and multiplies it by
 the batch size: the result is the gradient of example n's own loss whenever that loss depends
-only on example n's activations. Squared and averaged, these scores give the diagonal Fisher
+only on example n's activations, as in CLIP's image encoder. With the in-batch prototypes of the
+ViT loss, the other images of the batch also contribute to each score. In CLIP's text encoder,
+the examples are the class prompts of the task, which the loss of every image uses, so the
+scores there are per prompt. Squared and averaged, these scores give the diagonal Fisher
 estimate of each task: see ``FisherAccumulator`` and ``ewc_ia3.ewc``.
 """
 from __future__ import annotations
@@ -28,7 +31,7 @@ class FisherAccumulator:
     """Running sums for the diagonal Fisher of one IA3 module during one task.
 
     ``sq_sum[i]`` adds up the squared per-example scores of a_i, and ``count`` adds up the
-    number of examples that produced them.
+    number of examples (class prompts in CLIP's text encoder) that produced them.
     """
 
     def __init__(self, dim: int, device: torch.device) -> None:
@@ -40,9 +43,9 @@ class FisherAccumulator:
             self.count.add_(float(num))
 
     def watch(self, gated: torch.Tensor, offset: int, batch_dim: int) -> None:
-        """Add the squared per-example scores of ``gated`` to ``sq_sum[offset:]`` in backward.
+        """In backward, add the squared per-example scores of ``gated`` to ``sq_sum[offset:offset + C]``.
 
-        ``gated`` holds the gated activation h' with channels in its last dimension and
+        ``gated`` holds the gated activation h' with its C channels in the last dimension and
         examples in ``batch_dim``. The hook receives dL/dh' of the batch-mean loss.
         """
         activation = gated.detach()
@@ -52,7 +55,8 @@ class FisherAccumulator:
         def hook(grad: torch.Tensor) -> None:
             # Multiply in the activation's dtype and sum over positions in float32.
             score = (activation * grad.detach()).sum(dim=reduce_dims, dtype=torch.float32)
-            # The loss is a mean over the batch; rescale to per-example gradients.
+            # Multiply by the number of examples. For a batch-mean loss that depends on each example
+            # only through its own activations, this gives the gradient of each example's loss.
             batch_size = int(activation.shape[batch_dim])
             score = score * float(batch_size)
             sq = score.square().sum(dim=0)
@@ -196,7 +200,14 @@ class IA3MultiheadAttention(IA3Module):
 
 
 def add_ia3_to_vit(model: nn.Module) -> list[IA3Module]:
-    """Add IA3 gates to every block of a timm Vision Transformer."""
+    """Add IA3 gates, in place, to every block of a timm Vision Transformer and return the IA3 modules.
+
+    Load the pre-trained weights and freeze the model's own parameters before the call: the names
+    of the wrapped layers' parameters gain ``.base``, and freezing all parameters afterwards would
+    also freeze the log-scales.
+    """
+    if ia3_modules(model):
+        raise ValueError("the model already has IA3 gates; get them with ia3_modules(model)")
     for block in model.blocks:
         block.attn.qkv = IA3Linear(block.attn.qkv)
         block.attn.proj = IA3Linear(block.attn.proj)
@@ -206,7 +217,12 @@ def add_ia3_to_vit(model: nn.Module) -> list[IA3Module]:
 
 
 def add_ia3_to_clip(model: nn.Module) -> list[IA3Module]:
-    """Add IA3 gates to every block of both CLIP encoders (``visual`` and the text ``transformer``)."""
+    """Add IA3 gates, in place, to every block of both CLIP encoders (``visual`` and the text
+    ``transformer``) and return the IA3 modules. As for the ViT, load the pre-trained weights and
+    freeze the model's own parameters before the call.
+    """
+    if ia3_modules(model):
+        raise ValueError("the model already has IA3 gates; get them with ia3_modules(model)")
     for encoder in (model.visual.transformer, model.transformer):
         for block in encoder.resblocks:
             block.attn = IA3MultiheadAttention(block.attn)
@@ -217,8 +233,10 @@ def add_ia3_to_clip(model: nn.Module) -> list[IA3Module]:
 
 
 def ia3_modules(model: nn.Module) -> list[IA3Module]:
+    """Return the IA3 modules of a model, in the order of ``model.modules()``."""
     return [m for m in model.modules() if isinstance(m, IA3Module)]
 
 
 def ia3_parameters(modules: Iterable[IA3Module]) -> list[nn.Parameter]:
+    """Return the log-scales of ``modules``: the parameters to give the optimizer."""
     return [m.log_scale for m in modules]

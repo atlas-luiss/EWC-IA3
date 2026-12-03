@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import math
 from typing import Sequence
 
 import clip
@@ -74,12 +75,18 @@ def train_task(model, modules, ewc: OnlineEWC, loader, tokens, classes, cfg: Con
             optimizer.zero_grad(set_to_none=True)
             with autocast:
                 loss = clip_loss(model, images, labels, tokens, classes, device) + ewc.penalty()
+            loss_value = float(loss.detach())
+            if not math.isfinite(loss_value):
+                raise FloatingPointError(f"task {task}, epoch {epoch + 1}: the loss is {loss_value}, so the run "
+                                         "stops (its results would be wrong). Check the values changed with "
+                                         "--set, such as lr or ewc_lambda, or train in float32 with "
+                                         "--set amp=false.")
             loss.backward()
             optimizer.step()
             clamp_log_scales(modules)
-            loss_sum += float(loss.detach())
+            loss_sum += loss_value
             steps += 1
-        log.info(f"task {task} epoch {epoch + 1}/{cfg.epochs}: loss {loss_sum / max(1, steps):.4f}")
+        log.info(f"task {task}/{cfg.num_tasks}, epoch {epoch + 1}/{cfg.epochs}: loss {loss_sum / max(1, steps):.4f}")
     if estimate_fisher:
         ewc.consolidate()
 
@@ -134,7 +141,7 @@ def run(cfg: Config, device: torch.device) -> dict:
             text = normalize(model.encode_text(tokenize(seen)))
         preds, labels = predict(model, test_loader, text, seen, device)
         avg_acc, avg_forgetting = metrics.update(task_accuracies(labels, preds, tasks[:t]))
-        log.info(f"after task {t}/{cfg.num_tasks}: A = {100 * avg_acc:.2f}%, F = {100 * avg_forgetting:.2f}%")
+        log.info(f"after task {t}/{cfg.num_tasks}: A_t = {100 * avg_acc:.2f}%, F_t = {100 * avg_forgetting:.2f}%")
 
     results = {"final_avg_accuracy": 100 * avg_acc, "final_avg_forgetting": 100 * avg_forgetting,
                "accuracy_matrix": metrics.matrix}

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import shlex
 import urllib.request
 from pathlib import Path
 from typing import Sequence
@@ -89,11 +90,10 @@ class StanfordCarsTest(Dataset):
                     print()
                     if file_sha256(partial) != sha256:
                         partial.unlink()
-                        raise RuntimeError(f"The download of {name} is corrupted (SHA-256 mismatch). Run the "
-                                           "script again.")
+                        raise RuntimeError(f"The download of {name} is corrupted (SHA-256 mismatch)")
                     partial.replace(path)
                 elif file_sha256(path) != sha256:
-                    raise RuntimeError(f"SHA-256 mismatch for {path}. Delete the file and run the script again.")
+                    raise RuntimeError(f"SHA-256 mismatch for {path}; delete the file")
         table = pa.concat_tables([pq.read_table(folder / name) for name in STANFORD_CARS_FILES])
         self.images = table.column("image")
         self.labels = table.column("label").to_pylist()
@@ -132,8 +132,8 @@ def zero_shot_dataset(name: str, root: Path, transform, download: bool = False) 
 def missing_images(dataset: Dataset) -> int:
     """Count the test images that a torchvision dataset lists but that are not on disk.
 
-    torchvision only checks that the dataset's folders exist, so an interrupted extraction goes
-    unnoticed until the evaluation reads a missing image.
+    torchvision checks the dataset's folders (and, for Flowers-102, its label and split files), not the
+    images, so an interrupted extraction goes unnoticed until the evaluation reads a missing image.
     """
     files = getattr(dataset, "_image_files", None) or getattr(dataset, "_images", [])
     return sum(not Path(f).is_file() for f in files)
@@ -142,6 +142,8 @@ def missing_images(dataset: Dataset) -> int:
 def check_zero_shot_data(root: Path, names: Sequence[str]) -> None:
     """Fail before training, not after it, if a zero-shot test set is missing or incomplete."""
     missing, incomplete = [], []
+    data_dir = "" if root.parent == Path("data") else f" --data-dir {shlex.quote(str(root.parent))}"
+    prepare = f"`python scripts/prepare_data.py zero-shot{data_dir}`"
     for name in names:
         if name == "cars":
             folder = root / "stanford_cars"
@@ -162,12 +164,12 @@ def check_zero_shot_data(root: Path, names: Sequence[str]) -> None:
             incomplete.append(name)  # the folder of each torchvision dataset is named after it
     if missing:
         raise FileNotFoundError(
-            f"zero-shot test sets not found in {root}: {', '.join(missing)}. Prepare them with "
-            "`python scripts/prepare_data.py zero-shot` (same --data-dir), or run with --set zero_shot=false.")
+            f"zero-shot test sets not found in {root}: {', '.join(missing)}. Prepare them with {prepare}, "
+            "or run with --set zero_shot=false.")
     if incomplete:
         raise FileNotFoundError(
             f"zero-shot test sets incomplete in {root}: {', '.join(incomplete)}. Delete these folders and run "
-            "`python scripts/prepare_data.py zero-shot` again (same --data-dir).")
+            f"{prepare} again.")
 
 
 @torch.no_grad()

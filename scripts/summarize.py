@@ -6,7 +6,13 @@
 Prints, for every stream and method found, the mean A_T and F_T over the available seeds
 (and the zero-shot average for CLIP), next to the values reported in the paper. With two or
 more seeds, the sample standard deviation follows the mean, as in the paper. The last column
-gives the paper's run with seed 42, so that a single run with seed 42 can be checked exactly.
+gives the paper's run with seed 42, so that a single run with seed 42 can be checked exactly
+(for example, bash scripts/run_table.sh table1 cifar100_t10 ewc_ia3 42).
+
+A three-seed run that reproduces each seed exactly prints 85.79 for the A_T of Joint-IA3 on
+ImageNet-R in Table 2, where the paper gives 85.80, and 8.86 for the F_T of Seq-IA3 on
+ImageNet-A-100, where the paper gives 8.85: for these two values, the paper averaged per-seed
+values rounded to two decimals.
 """
 from __future__ import annotations
 
@@ -104,8 +110,9 @@ def main() -> None:
                     modified = True
                 rows.append((table, stream_dir.name, method, seeds, acc, forgetting, zero_shot, paper, seed42))
     if not rows:
-        sys.exit(f"No results under {root}/table1 or {root}/table2: scripts/summarize.py reads the runs of "
-                 "scripts/run_table.sh (pass its OUTPUT_DIR if you set one).")
+        sys.exit(f"No results under {root}/table1 or {root}/table2. scripts/summarize.py reads the runs of "
+                 "scripts/run_table.sh (pass its OUTPUT_DIR if you set one), and a run of python -m ewc_ia3.train "
+                 f"when its --output-dir is {root}/table1 or {root}/table2.")
     header = (f"{'table':7} {'stream':16} {'method':10} {'seeds':9} {'A_T':>13} {'F_T':>13} {'ZS':>13}"
               f"   {'paper, mean of 3 seeds':24} paper, seed 42")
     print(header)

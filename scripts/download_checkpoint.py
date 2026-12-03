@@ -3,7 +3,7 @@
 
     python scripts/download_checkpoint.py [--out checkpoints/vit_base_patch16_224.augreg_in21k.safetensors]
 
-The file is ``model.safetensors`` of timm's ``vit_base_patch16_224.augreg_in21k`` (the AugReg
+The file is model.safetensors of timm's vit_base_patch16_224.augreg_in21k (the AugReg
 ImageNet-21k ViT-B/16 of Steiner et al., 2022) from the Hugging Face Hub.
 """
 from __future__ import annotations

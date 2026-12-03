@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import shlex
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from torchvision.datasets.folder import IMG_EXTENSIONS
 
 from .config import METHODS, Config, load_config, parse_overrides
 
-# Training and test images in the file lists of splits/.
+# Number of training and test images listed in splits/.
 SPLIT_SIZES = {"imagenet_r": {"train": 24000, "test": 6000}, "imagenet_a": {"train": 4839, "test": 1164}}
 
 
@@ -30,15 +31,21 @@ def count_images(folder: Path) -> int:
 
 
 def check_inputs(cfg: Config) -> None:
-    """Fail before anything is written if the data or the checkpoint of the run is missing or incomplete."""
+    """Fail before anything is written if the data of the run are missing or incomplete, or if the ViT
+    checkpoint is missing."""
     root = cfg.data_root
-    prepare = f"`python scripts/prepare_data.py {cfg.dataset.replace('_', '-')}` (same --data-dir)"
-    if cfg.dataset == "cifar100":
-        ready = (root / "cifar-100-python").is_dir()
+    data_dir = "" if cfg.data_dir == "data" else f" --data-dir {shlex.quote(cfg.data_dir)}"
+    prepare = f"`python scripts/prepare_data.py {cfg.dataset.replace('_', '-')}{data_dir}`"
+    if cfg.dataset == "cifar100":  # the MD5 checksums that torchvision checks when it loads the files
+        from torchvision.datasets import CIFAR100
+        from torchvision.datasets.utils import check_integrity
+
+        files = CIFAR100.train_list + CIFAR100.test_list + [[CIFAR100.meta["filename"], CIFAR100.meta["md5"]]]
+        ready = all(check_integrity(str(root / CIFAR100.base_folder / name), md5) for name, md5 in files)
     else:
         ready = (root / "train").is_dir() and (root / "test").is_dir()
     if not ready:
-        raise SystemExit(f"{root} not found. Prepare it with {prepare}.")
+        raise SystemExit(f"{root} is missing or incomplete. Prepare it with {prepare}.")
     if cfg.dataset in SPLIT_SIZES:  # an interrupted preparation leaves fewer images
         found = {split: count_images(root / split) for split in ("train", "test")}
         listed = SPLIT_SIZES[cfg.dataset]
@@ -46,7 +53,8 @@ def check_inputs(cfg: Config) -> None:
             raise SystemExit(f"{root} holds {found['train']:,} training and {found['test']:,} test images, not "
                              f"{listed['train']:,} and {listed['test']:,}. Prepare it again with {prepare}.")
     if cfg.backbone == "vit" and not Path(cfg.checkpoint).is_file():
-        raise SystemExit(f"{cfg.checkpoint} not found. Download it with `python scripts/download_checkpoint.py`.")
+        raise SystemExit(f"{cfg.checkpoint} not found. Download it with "
+                         f"`python scripts/download_checkpoint.py --out {shlex.quote(cfg.checkpoint)}`.")
     if cfg.backbone == "clip" and cfg.zero_shot:
         from .zero_shot import check_zero_shot_data
 
@@ -59,11 +67,14 @@ def check_inputs(cfg: Config) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m ewc_ia3.train",
                                      description="Train an IA3 adapter on a class-incremental stream (EWC-IA3, "
-                                                 "Seq-IA3 or Joint-IA3) and report A_T and F_T.")
+                                                 "Seq-IA3 or Joint-IA3) and report the final average accuracy A_T and "
+                                                 "average forgetting F_T.")
     parser.add_argument("--config", required=True, help="YAML config, e.g., configs/table1/cifar100_t10.yaml")
-    parser.add_argument("--method", choices=METHODS, help="ewc_ia3 (default), seq_ia3 or joint_ia3")
+    parser.add_argument("--method", choices=METHODS,
+                        help="ewc_ia3 (default); seq_ia3, the same without the EWC penalty (lambda = 0); "
+                             "joint_ia3, all classes as one task (the offline upper bound)")
     parser.add_argument("--seed", type=int, help="random seed (default: 42)")
-    parser.add_argument("--data-dir", help="directory with the prepared datasets (default: data)")
+    parser.add_argument("--data-dir", help="folder with the prepared datasets (default: data)")
     parser.add_argument("--checkpoint", help="ViT-B/16 ImageNet-21k weights, ViT configs only "
                         "(default: checkpoints/vit_base_patch16_224.augreg_in21k.safetensors)")
     parser.add_argument("--output-dir",
@@ -76,17 +87,20 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(f"{args.config} not found; the configs are in configs/table1 and configs/table2.")
     try:
         overrides = parse_overrides(args.set or [])
-        for key in ("method", "seed", "data_dir", "checkpoint", "output_dir"):
-            if getattr(args, key) is not None:
-                overrides[key] = getattr(args, key)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    for key in ("method", "seed", "data_dir", "checkpoint", "output_dir"):
+        if getattr(args, key) is not None:
+            overrides[key] = getattr(args, key)
+    try:
         cfg = load_config(args.config, overrides)
     except ValueError as error:  # an unknown key or an invalid value
-        raise SystemExit(f"{args.config}: {error}") from None
+        raise SystemExit(f"{args.config}{' with --set' if args.set else ''}: {error}") from None
     check_inputs(cfg)
 
     run_dir = Path(cfg.output_dir).expanduser() / Path(args.config).stem / cfg.method / f"seed{cfg.seed}"
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "results.json").unlink(missing_ok=True)  # an interrupted run leaves no earlier results
+    (run_dir / "results.json").unlink(missing_ok=True)  # so that an interrupted run leaves no stale results
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(message)s",
@@ -115,7 +129,9 @@ def main(argv: list[str] | None = None) -> None:
         results["peak_gpu_memory_gb"] = round(torch.cuda.max_memory_allocated(device) / 2**30, 2)
         log.info(f"Peak GPU memory: {results['peak_gpu_memory_gb']:.2f} GB")
     (run_dir / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-    summary = f"A_T = {results['final_avg_accuracy']:.2f}%, F_T = {results['final_avg_forgetting']:.2f}%"
+    summary = f"A_T = {results['final_avg_accuracy']:.2f}%"
+    if cfg.method != "joint_ia3":  # a single task: nothing to forget
+        summary += f", F_T = {results['final_avg_forgetting']:.2f}%"
     if "zero_shot_average" in results:
         summary += f", zero-shot average = {results['zero_shot_average']:.2f}%"
     log.info(f"Final: {summary} ({run_dir / 'results.json'})")

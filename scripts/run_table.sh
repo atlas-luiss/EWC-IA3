@@ -4,12 +4,13 @@
 #   scripts/run_table.sh TABLE STREAM METHOD [SEED ...]
 #
 # TABLE   table1 or table2
-# STREAM  a config name in configs/TABLE (e.g., cifar100_t10, imagenet_r), or "all"
+# STREAM  the task sequence: a config name in configs/TABLE (e.g., cifar100_t10, imagenet_r),
+#         or "all"
 # METHOD  ewc_ia3, seq_ia3, joint_ia3, or "all"
 # SEED    default: 42 43 44 (the paper reports their mean)
 #
-# Joint-IA3 trains once on all classes, so it is run only for the first stream of each
-# dataset in Table 1 (the 10-task configs). Results go to
+# Joint-IA3 trains once on all classes, so in Table 1 it is run only with the 10-task
+# config of each dataset. Results go to
 # $OUTPUT_DIR/TABLE/STREAM/METHOD/seedN/{log.txt,results.json}; summarize them with
 # scripts/summarize.py.
 #
@@ -27,7 +28,7 @@ table=$1 stream=$2 method=$3
 shift 3
 seeds=("$@")
 [[ ${#seeds[@]} -eq 0 ]] && seeds=(42 43 44)
-[[ -d configs/$table ]] || { echo "$usage" >&2; exit 1; }
+[[ -d configs/$table ]] || { echo "unknown table: $table (choose table1 or table2)" >&2; exit 1; }
 
 if [[ $stream == all ]]; then
   streams=()

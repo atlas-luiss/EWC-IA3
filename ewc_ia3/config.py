@@ -98,10 +98,10 @@ class Config:
             self.num_tasks = 1
             self.max_tasks = None  # a single task
         if self.ewc_lambda < 0.0:
-            raise ValueError("ewc_lambda must be >= 0")
+            raise ValueError(f"ewc_lambda must be >= 0, got {self.ewc_lambda}")
         for name in ("num_tasks", "epochs", "batch_size"):
             if int(getattr(self, name)) < 1:
-                raise ValueError(f"{name} must be >= 1")
+                raise ValueError(f"{name} must be >= 1, got {getattr(self, name)}")
         if NUM_CLASSES[self.dataset] % self.num_tasks:
             raise ValueError(f"the {NUM_CLASSES[self.dataset]} classes of {self.dataset} cannot be split into "
                              f"{self.num_tasks} equal tasks")
@@ -130,7 +130,8 @@ def load_config(path: str | Path, overrides: dict[str, Any] | None = None) -> Co
     known = {f.name for f in dataclasses.fields(Config)}
     unknown = sorted(set(values) - known)
     if unknown:
-        raise ValueError(f"Unknown config keys: {unknown}")
+        raise ValueError(f"unknown config keys: {', '.join(unknown)} (the keys are the fields of Config in "
+                         "ewc_ia3/config.py)")
     return Config(**values)
 
 
@@ -140,6 +141,9 @@ def parse_overrides(items: list[str]) -> dict[str, Any]:
     for item in items:
         key, sep, value = item.partition("=")
         if not sep or not key:
-            raise ValueError(f"Overrides must look like key=value, got {item!r}")
-        overrides[key.strip()] = yaml.safe_load(value)
+            raise ValueError(f"--set takes key=value pairs, got {item!r}")
+        try:
+            overrides[key.strip()] = yaml.safe_load(value)
+        except yaml.YAMLError:
+            raise ValueError(f"--set {item}: the value is not valid YAML") from None
     return overrides
