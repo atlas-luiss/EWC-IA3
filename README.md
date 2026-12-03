@@ -89,7 +89,7 @@ python scripts/prepare_data.py zero-shot     # CLIP only: five zero-shot test se
 ```
 
 **Notes:**
-- **Custom paths & existing archives:** Pass `--data-dir <folder>` (default: `data`) to store datasets elsewhere, or `--tar /path/to/archive.tar` if you already downloaded ImageNet-R or ImageNet-A. Use `--verify-only` to validate previously extracted ImageNet-R/A folders against the exact SHA-256 digests in `splits/`.
+- **Custom paths & existing archives:** Pass `--data-dir <folder>` (default: `data`) to store datasets elsewhere, or `--tar /path/to/archive.tar` if you already downloaded ImageNet-R or ImageNet-A. Use `--verify-only` to validate previously extracted ImageNet-R/A folders against the SHA-256 digests in `scripts/prepare_data.py`.
 - **Dataset splits:** `splits/imagenet_r.txt` defines the 80/20 split for ImageNet-R (24,000 train / 6,000 test), and `splits/imagenet_a100.txt` defines the 80/20 split over the 100 most frequent classes of ImageNet-A (4,839 train / 1,164 test).
 - **CLIP weights:** OpenAI's `clip` package automatically downloads `ViT-B/16` (~350 MB) to `~/.cache/clip` on first run. On offline compute nodes, pre-download via `python -c "import clip; clip.load('ViT-B/16', device='cpu')"` or pass `--set clip_download_root=<folder>`.
 
