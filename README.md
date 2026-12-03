@@ -57,11 +57,8 @@ This repository contains the code for the IA3 results of the paper on a ViT-B/16
 (Table 1) and on the ViT-B/16 model of CLIP (Contrastive Language-Image Pre-training; Radford et
 al., 2021), which pairs an image encoder with a text encoder (Table 2). It covers EWC-IA3, Seq-IA3
 (the same adapter trained in sequence without the EWC penalty) and Joint-IA3 (the adapter trained
-once on all classes). The baselines and the analyses of Sections 3 and 6 are not part of this
-repository: the Fisher structure, the cross-task interference, the batch-gradient Fisher estimator
-of Figure 2 (the squared gradient of the batch-mean loss) and the controlled comparison with LoRA
-(Low-Rank Adaptation). The `lambda` values are those selected in the paper, on validation data held
-out from the first tasks of each stream; this selection is not part of the repository. Figure 2
+once on all classes). The `lambda` values are those selected in the paper, on validation data held
+out from the first few tasks of each stream. Figure 2
 shows single runs with seed 42. At the selected `lambda`, its points for the per-example estimator
 are the seed-42 results that `scripts/summarize.py` prints next to the three-seed means of Table 1.
 Other points of the sweep can be run with `--seed 42 --set ewc_lambda=<value>`, with a separate
