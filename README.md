@@ -34,30 +34,34 @@ Continual parameter-efficient fine-tuning (PEFT) often mitigates forgetting by e
 
 ## Main Results
 
-Results are averaged over three seeds (`42`, `43`, `44`), reporting final average accuracy $A_T$ ($\uparrow$, in %), average forgetting $F_T$ ($\downarrow$, in %), and mean zero-shot accuracy $\mathrm{ZS}$ ($\uparrow$, in %) across five held-out datasets.
+Results are averaged over three seeds (`42`, `43`, `44`), reporting final average accuracy $A_T$ ($\uparrow$, in %), average forgetting $F_T$ ($\downarrow$, in %), and mean zero-shot accuracy $\mathrm{ZS}^*$ ($\uparrow$, in %).
 
 ### ViT-B/16 (ImageNet-21k, Nearest-Class-Mean Head)
 
-| Config (`configs/table1/`) | Task Sequence | $\lambda$ | Seq-IA3 ($A_T$ / $F_T$) | Joint-IA3 ($A_T$) | EWC-IA3 ($A_T$ $\uparrow$) | EWC-IA3 ($F_T$ $\downarrow$) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `cifar100_t10` | CIFAR-100, 10 tasks | 100 | 84.40 / 14.92 | 92.14 | 89.17 ± 0.22 | 5.14 ± 0.10 |
-| `cifar100_t50` | CIFAR-100, 50 tasks | 100 | 76.65 / 21.09 | — | 85.93 ± 0.21 | 8.47 ± 0.19 |
-| `imagenet_r_t10` | ImageNet-R, 10 tasks | 30 | 69.09 / 19.64 | 78.50 | 75.61 ± 0.11 | 5.44 ± 0.19 |
-| `imagenet_r_t100` | ImageNet-R, 100 tasks | 30 | 65.21 / 22.82 | — | 72.02 ± 0.06 | 11.78 ± 0.09 |
-| `imagenet_a_t10` | ImageNet-A-100, 10 tasks | 10 | 58.84 / 28.43 | 72.19 | 67.83 ± 0.59 | 13.01 ± 1.12 |
-| `imagenet_a_t50` | ImageNet-A-100, 50 tasks | 30 | 57.79 / 27.34 | — | 62.62 ± 0.64 | 17.35 ± 0.51 |
+| Task Sequence | Seq-IA3 $A_T / F_T$ | Joint-IA3 $A_T$ | EWC-IA3 $A_T$ $\uparrow$ | EWC-IA3 $F_T$ $\downarrow$ |
+| :--- | :---: | :---: | :---: | :---: |
+| CIFAR-100 ($T=10$) | 84.40 / 14.92 | 92.14 | 89.17 ± 0.22 | 5.14 ± 0.10 |
+| CIFAR-100 ($T=50$) | 76.65 / 21.09 | — | 85.93 ± 0.21 | 8.47 ± 0.19 |
+| ImageNet-R ($T=10$) | 69.09 / 19.64 | 78.50 | 75.61 ± 0.11 | 5.44 ± 0.19 |
+| ImageNet-R ($T=100$) | 65.21 / 22.82 | — | 72.02 ± 0.06 | 11.78 ± 0.09 |
+| ImageNet-A-100 ($T=10$) | 58.84 / 28.43 | 72.19 | 67.83 ± 0.59 | 13.01 ± 1.12 |
+| ImageNet-A-100 ($T=50$) | 57.79 / 27.34 | — | 62.62 ± 0.64 | 17.35 ± 0.51 |
 
-*All ViT-B/16 configs train for 40 epochs per task using Adam ($\mathrm{lr} = 5\times 10^{-4}$, weight decay $10^{-4}$) with batch size 128 (24 for ImageNet-A-100).*
+### CLIP ViT-B/16
 
-### CLIP ViT-B/16 (10 Tasks)
+| Task Sequence | Method | $A_T$ $\uparrow$ | $F_T$ $\downarrow$ | $\mathrm{ZS}^*$ $\uparrow$ |
+| :--- | :--- | :---: | :---: | :---: |
+| CIFAR-100 ($T=10$) | Seq-IA3 | 79.94 | 9.70 | 68.40 |
+| | Joint-IA3 | 87.39 | — | 67.39 |
+| | **EWC-IA3** | **80.15 ± 0.29** | **8.55 ± 0.41** | 68.22 ± 0.17 |
+| ImageNet-R ($T=10$) | Seq-IA3 | 81.32 | 6.37 | 68.36 |
+| | Joint-IA3 | 85.80 | — | 69.40 |
+| | **EWC-IA3** | **82.77 ± 0.14** | **4.17 ± 0.10** | **69.64 ± 0.09** |
+| ImageNet-A-100 ($T=10$) | Seq-IA3 | 67.74 | 8.85 | 68.91 |
+| | Joint-IA3 | 73.71 | — | 69.22 |
+| | **EWC-IA3** | **67.95 ± 0.27** | **8.48 ± 0.09** | **69.01 ± 0.15** |
 
-| Config (`configs/table2/`) | Task Sequence | $\lambda$ | Seq-IA3 ($A_T$ / $F_T$ / $\mathrm{ZS}$) | Joint-IA3 ($A_T$ / $\mathrm{ZS}$) | EWC-IA3 ($A_T$ $\uparrow$) | EWC-IA3 ($F_T$ $\downarrow$) | EWC-IA3 ($\mathrm{ZS}$ $\uparrow$) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `cifar100` | CIFAR-100 | 10 | 79.94 / 9.70 / 68.40 | 87.39 / 67.39 | 80.15 ± 0.29 | 8.55 ± 0.41 | 68.22 ± 0.17 |
-| `imagenet_r` | ImageNet-R | 30 | 81.32 / 6.37 / 68.36 | 85.80 / 69.40 | 82.77 ± 0.14 | 4.17 ± 0.10 | 69.64 ± 0.09 |
-| `imagenet_a` | ImageNet-A-100 | 3 | 67.74 / 8.85 / 68.91 | 73.71 / 69.22 | 67.95 ± 0.27 | 8.48 ± 0.09 | 69.01 ± 0.15 |
-
-*All CLIP configs train for 10 epochs per task using Adam ($\mathrm{lr} = 5\times 10^{-4}$, weight decay $10^{-4}$) with batch size 128. Zero-shot transfer is evaluated on Food-101, Oxford-IIIT Pets, Flowers-102, DTD, and Stanford Cars.*
+<sup>*</sup>Mean zero-shot transfer accuracy across five held-out datasets: Food-101, Oxford-IIIT Pets, Flowers-102, DTD, and Stanford Cars.
 
 ## Installation
 
