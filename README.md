@@ -29,7 +29,7 @@ Official PyTorch implementation of **EWC-IA3**, accepted at the
 
 ## Overview
 
-Continual parameter-efficient fine-tuning (PEFT) often mitigates forgetting by expanding prompts, routing modules, or subspace adapters across tasks. **EWC-IA3** shows that adapter parameterization itself plays a primary role: pretrained Transformer representations exhibit a diagonal-dominant activation-space Fisher, which IA$^3$'s coordinate-wise scaling preserves. Building on this geometry, EWC-IA3 adapts a frozen ViT-B/16 or CLIP ViT-B/16 backbone using a single shared IA$^3$ adapter regularized with online diagonal Elastic Weight Consolidation (EWC).
+Continual parameter-efficient fine-tuning (PEFT) often mitigates forgetting by expanding prompts, routing modules, or subspace adapters across tasks. **EWC-IA3** shows that adapter parameterization itself plays a primary role: pretrained Transformer representations exhibit a diagonal-dominant activation-space Fisher, which IA3's coordinate-wise scaling preserves. Building on this geometry, EWC-IA3 adapts a frozen ViT-B/16 or CLIP ViT-B/16 backbone using a single shared IA3 adapter regularized with online diagonal Elastic Weight Consolidation (EWC).
 
 **Key properties:**
 - **Constant $O(P)$ adapter memory:** Maintains one shared IA3 adapter and one consolidated diagonal Fisher vector, with no replay buffer or task-specific modules.
