@@ -3,6 +3,10 @@
 </h1>
 
 <p align="center">
+  <a href="https://arxiv.org/abs/2612.04849"><img src="https://img.shields.io/badge/arXiv-2612.04849-b31b1b.svg" alt="arXiv"></a>
+</p>
+
+<p align="center">
   <a href="https://aaai.org/conference/aaai/aaai-27/"><img src="https://img.shields.io/badge/AAAI-2027-1f5aa6.svg" alt="AAAI 2027"></a>
 </p>
 
@@ -181,10 +185,13 @@ scripts/          Checkpoint download, data preparation, batch runner, summary, 
 
 ```bibtex
 @inproceedings{li2027ewcia3,
-  title     = {{EWC-IA3}: Adapter Geometry Determines Forgetting in Continual Parameter-Efficient Fine-Tuning},
-  author    = {Li, Xiaoyan and Li, Lanpei and Coppola, Massimo and Lomonaco, Vincenzo and Carta, Antonio},
-  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
-  year      = {2027}
+  title         = {{EWC-IA3}: Adapter Geometry Determines Forgetting in Continual Parameter-Efficient Fine-Tuning},
+  author        = {Li, Xiaoyan and Li, Lanpei and Coppola, Massimo and Lomonaco, Vincenzo and Carta, Antonio},
+  booktitle     = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year          = {2027},
+  eprint        = {2612.04849},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG}
 }
 ```
 
