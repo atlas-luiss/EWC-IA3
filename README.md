@@ -52,13 +52,13 @@ Both are evaluated with the nearest-class-mean head, as in our paper. For each t
 
 Each cell gives $A_T$ ± sample standard deviation / $F_T$. Bold marks the best $A_T$ of each task stream. The EWC-LoRA row is taken from Table 1 of our paper.
 
-| Method | ImageNet-R ($T=10$) | ImageNet-R ($T=100$) | ImageNet-A-100 ($T=10$) | ImageNet-A-100 ($T=50$) | CIFAR-100 ($T=10$) | CIFAR-100 ($T=50$) |
+| Method | ImageNet-R<br>($T=10$) | ImageNet-R<br>($T=100$) | ImageNet-A-100<br>($T=10$) | ImageNet-A-100<br>($T=50$) | CIFAR-100<br>($T=10$) | CIFAR-100<br>($T=50$) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| EWC-IA3, prototype loss | **77.94 ± 0.17** / 5.38 | **77.17 ± 0.10** / 7.25 | **69.78 ± 0.18** / 7.92 | **69.89 ± 0.39** / 11.12 | **90.80 ± 0.06** / 5.10 | **89.63 ± 0.12** / 6.27 |
-| EWC-IA3, linear head | 76.05 ± 0.11 / 6.96 | 73.89 ± 0.28 / 10.23 | 65.11 ± 0.79 / 11.50 | 63.57 ± 0.62 / 12.06 | 89.37 ± 0.19 / 5.49 | 87.52 ± 0.30 / 6.56 |
-| Seq-IA3, prototype loss | 74.29 ± 0.18 / 13.92 | 73.79 ± 0.21 / 14.68 | 67.60 ± 1.21 / 16.08 | 67.11 ± 0.58 / 19.60 | 88.38 ± 0.07 / 10.49 | 88.02 ± 0.15 / 9.36 |
-| Seq-IA3, linear head | 75.65 ± 0.09 / 8.25 | 70.18 ± 0.33 / 16.54 | 63.42 ± 0.47 / 14.52 | 57.44 ± 1.30 / 23.51 | 87.99 ± 0.06 / 8.58 | 82.80 ± 0.46 / 13.90 |
-| EWC-LoRA (baseline) | 71.42 / 4.27 | 63.86 / 9.97 | 63.19 / 8.14 | 60.26 / 13.62 | 88.36 / 4.51 | 85.53 / 5.86 |
+| EWC-IA3, prototype loss | **77.94&nbsp;±&nbsp;0.17** /&nbsp;5.38 | **77.17&nbsp;±&nbsp;0.10** /&nbsp;7.25 | **69.78&nbsp;±&nbsp;0.18** /&nbsp;7.92 | **69.89&nbsp;±&nbsp;0.39** /&nbsp;11.12 | **90.80&nbsp;±&nbsp;0.06** /&nbsp;5.10 | **89.63&nbsp;±&nbsp;0.12** /&nbsp;6.27 |
+| EWC-IA3, linear head | 76.05&nbsp;±&nbsp;0.11 /&nbsp;6.96 | 73.89&nbsp;±&nbsp;0.28 /&nbsp;10.23 | 65.11&nbsp;±&nbsp;0.79 /&nbsp;11.50 | 63.57&nbsp;±&nbsp;0.62 /&nbsp;12.06 | 89.37&nbsp;±&nbsp;0.19 /&nbsp;5.49 | 87.52&nbsp;±&nbsp;0.30 /&nbsp;6.56 |
+| Seq-IA3, prototype loss | 74.29&nbsp;±&nbsp;0.18 /&nbsp;13.92 | 73.79&nbsp;±&nbsp;0.21 /&nbsp;14.68 | 67.60&nbsp;±&nbsp;1.21 /&nbsp;16.08 | 67.11&nbsp;±&nbsp;0.58 /&nbsp;19.60 | 88.38&nbsp;±&nbsp;0.07 /&nbsp;10.49 | 88.02&nbsp;±&nbsp;0.15 /&nbsp;9.36 |
+| Seq-IA3, linear head | 75.65&nbsp;±&nbsp;0.09 /&nbsp;8.25 | 70.18&nbsp;±&nbsp;0.33 /&nbsp;16.54 | 63.42&nbsp;±&nbsp;0.47 /&nbsp;14.52 | 57.44&nbsp;±&nbsp;1.30 /&nbsp;23.51 | 87.99&nbsp;±&nbsp;0.06 /&nbsp;8.58 | 82.80&nbsp;±&nbsp;0.46 /&nbsp;13.90 |
+| EWC-LoRA (baseline) | 71.42 /&nbsp;4.27 | 63.86 /&nbsp;9.97 | 63.19 /&nbsp;8.14 | 60.26 /&nbsp;13.62 | 88.36 /&nbsp;4.51 | 85.53 /&nbsp;5.86 |
 
 Table 1 of our paper reports IA3 results obtained with other settings: ImageNet normalization, milder random crops with color jitter, a constant learning rate and, in most cases, another $\lambda$. To reproduce them, use [release v1.0.0](https://github.com/atlas-luiss/EWC-IA3/releases/tag/v1.0.0) and its README.
 
