@@ -175,6 +175,7 @@ def check_zero_shot_data(root: Path, names: Sequence[str]) -> None:
 @torch.no_grad()
 def zero_shot_accuracy(model: nn.Module, tokenizer, dataset: Dataset, names: Sequence[str], *, template: str,
                        batch_size: int, num_workers: int, device: torch.device) -> float:
+    """Accuracy (between 0 and 1) on ``dataset`` with one text prompt per class name."""
     prompts = [template.format(name.replace("_", " ")) for name in names]
     text = model.encode_text(tokenizer(prompts).to(device))
     text = text / text.norm(dim=-1, keepdim=True).clamp_min(1e-12)
@@ -193,6 +194,7 @@ def zero_shot_accuracy(model: nn.Module, tokenizer, dataset: Dataset, names: Seq
 
 def evaluate_zero_shot(model: nn.Module, tokenizer, *, root: Path, names: Sequence[str], transform, template: str,
                        batch_size: int, num_workers: int, device: torch.device) -> dict[str, float]:
+    """Zero-shot accuracy (between 0 and 1) on the test split of each dataset in ``names``."""
     results = {}
     for name in names:
         dataset, classes = zero_shot_dataset(name, root, transform)

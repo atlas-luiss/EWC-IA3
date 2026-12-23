@@ -18,11 +18,13 @@ class NearestClassMean:
         self.means: dict[int, np.ndarray] = {}
 
     def add_classes(self, features: np.ndarray, labels: np.ndarray) -> None:
+        """Store the mean feature of every class in ``labels``."""
         x = features.astype(np.float64)
         for c in np.unique(labels):
             self.means[int(c)] = x[labels == c].mean(axis=0)
 
     def predict(self, features: np.ndarray, classes: Sequence[int]) -> np.ndarray:
+        """Assign each feature to one of ``classes``."""
         x = features.astype(np.float64)
         means = np.vstack([self.means[int(c)] for c in classes])
         x = x / (np.linalg.norm(x, axis=1, keepdims=True) + 1e-8)
@@ -52,6 +54,7 @@ class StreamMetrics:
         self.best: list[float] = []
 
     def update(self, accuracies: list[float]) -> tuple[float, float]:
+        """Add the accuracies on all seen tasks after the current one; return (A_t, F_t)."""
         drops = [max(self.best[i] - accuracies[i], 0.0) for i in range(len(accuracies) - 1)]
         self.best = [max(b, a) for b, a in zip(self.best, accuracies, strict=False)] + accuracies[len(self.best):]
         self.matrix.append(list(accuracies))

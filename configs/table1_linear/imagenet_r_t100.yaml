@@ -1,0 +1,12 @@
+# Table 1 (updated, see the README), ViT-B/16 (ImageNet-21k): ImageNet-R, 100 tasks of 2 classes.
+# Training with a linear head.
+backbone: vit
+dataset: imagenet_r
+num_tasks: 100
+epochs: 40
+batch_size: 128
+ewc_lambda: 30  # regularization strength; seq_ia3 and joint_ia3 use 0
+objective: linear
+lr: 5.0e-4  # start of the cosine schedule of each task
+weight_decay: 1.0e-4
+num_workers: 4  # worker seeds drive the augmentation; keep 4 to reproduce the README's results

@@ -3,6 +3,7 @@
 Examples:
     python -m ewc_ia3.train --config configs/table1/cifar100_t10.yaml
     python -m ewc_ia3.train --config configs/table1/cifar100_t10.yaml --method seq_ia3 --seed 43
+    python -m ewc_ia3.train --config configs/table1_linear/imagenet_r_t10.yaml
     python -m ewc_ia3.train --config configs/table2/imagenet_r.yaml --method joint_ia3
     python -m ewc_ia3.train --config configs/table1/cifar100_t10.yaml --set max_tasks=2 epochs=1
 """
@@ -19,20 +20,22 @@ import torch
 from torchvision.datasets.folder import IMG_EXTENSIONS
 
 from .config import METHODS, Config, load_config, parse_overrides
+from .data import REPO_ROOT
 
-# Number of training and test images listed in splits/.
-SPLIT_SIZES = {"imagenet_r": {"train": 24000, "test": 6000}, "imagenet_a": {"train": 4839, "test": 1164}}
+# File lists of the training and test images, one ``<split>/<WordNet ID>/<file>`` per line.
+SPLIT_LISTS = {"imagenet_r": "splits/imagenet_r.txt", "imagenet_a": "splits/imagenet_a100.txt"}
 
 
-def count_images(folder: Path) -> int:
-    """Count the images that torchvision's ImageFolder loads from ``folder/<class>/``."""
-    return sum(file.suffix.lower() in IMG_EXTENSIONS
-               for class_dir in folder.iterdir() if class_dir.is_dir() for file in class_dir.iterdir())
+def images_in(root: Path) -> set[str]:
+    """The images that torchvision's ImageFolder loads from ``root/{train,test}``, named as in the lists."""
+    return {f"{split}/{class_dir.name}/{file.name}" for split in ("train", "test")
+            for class_dir in (root / split).iterdir() if class_dir.is_dir()
+            for file in class_dir.iterdir() if file.suffix.lower() in IMG_EXTENSIONS}
 
 
 def check_inputs(cfg: Config) -> None:
-    """Fail before anything is written if the data of the run are missing or incomplete, or if the ViT
-    checkpoint is missing."""
+    """Fail before anything is written if the data of the run are missing, incomplete or split in another
+    way, or if the ViT checkpoint is missing."""
     root = cfg.data_root
     data_dir = "" if cfg.data_dir == "data" else f" --data-dir {shlex.quote(cfg.data_dir)}"
     prepare = f"`python scripts/prepare_data.py {cfg.dataset.replace('_', '-')}{data_dir}`"
@@ -46,12 +49,15 @@ def check_inputs(cfg: Config) -> None:
         ready = (root / "train").is_dir() and (root / "test").is_dir()
     if not ready:
         raise SystemExit(f"{root} is missing or incomplete. Prepare it with {prepare}.")
-    if cfg.dataset in SPLIT_SIZES:  # an interrupted preparation leaves fewer images
-        found = {split: count_images(root / split) for split in ("train", "test")}
-        listed = SPLIT_SIZES[cfg.dataset]
+    if cfg.dataset in SPLIT_LISTS:  # an interrupted preparation, or another train/test split
+        split_list = SPLIT_LISTS[cfg.dataset]
+        listed = set((REPO_ROOT / split_list).read_text().splitlines())
+        found = images_in(root)
         if found != listed:
-            raise SystemExit(f"{root} holds {found['train']:,} training and {found['test']:,} test images, not "
-                             f"{listed['train']:,} and {listed['test']:,}. Prepare it again with {prepare}.")
+            raise SystemExit(f"{root} does not match the train/test split in {split_list}: {len(listed - found):,} of "
+                             f"its {len(listed):,} images are missing, and {len(found - listed):,} other images are "
+                             f"present. Prepare the dataset in another folder with --data-dir, or delete this folder "
+                             f"and prepare it again with {prepare}.")
     if cfg.backbone == "vit" and not Path(cfg.checkpoint).is_file():
         raise SystemExit(f"{cfg.checkpoint} not found. Download it with "
                          f"`python scripts/download_checkpoint.py --out {shlex.quote(cfg.checkpoint)}`.")
@@ -77,14 +83,15 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--data-dir", help="folder with the prepared datasets (default: data)")
     parser.add_argument("--checkpoint", help="ViT-B/16 ImageNet-21k weights, ViT configs only "
                         "(default: checkpoints/vit_base_patch16_224.augreg_in21k.safetensors)")
-    parser.add_argument("--output-dir",
-                        help="results go to OUTPUT_DIR/<config>/<method>/seed<seed> (default: outputs)")
+    parser.add_argument("--output-dir", help="results go to OUTPUT_DIR/<config folder>/<config>/<method>/seed<seed> "
+                                             "(default: outputs)")
     parser.add_argument("--set", nargs="+", action="extend", metavar="KEY=VALUE",
                         help="override config keys (see ewc_ia3/config.py); can be repeated")
     args = parser.parse_args(argv)
 
     if not Path(args.config).is_file():
-        raise SystemExit(f"{args.config} not found; the configs are in configs/table1 and configs/table2.")
+        raise SystemExit(f"{args.config} not found; the configs are in configs/table1, configs/table1_linear "
+                         "and configs/table2.")
     try:
         overrides = parse_overrides(args.set or [])
     except ValueError as error:
@@ -98,7 +105,8 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(f"{args.config}{' with --set' if args.set else ''}: {error}") from None
     check_inputs(cfg)
 
-    run_dir = Path(cfg.output_dir).expanduser() / Path(args.config).stem / cfg.method / f"seed{cfg.seed}"
+    config = Path(args.config).resolve()
+    run_dir = Path(cfg.output_dir).expanduser() / config.parent.name / config.stem / cfg.method / f"seed{cfg.seed}"
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "results.json").unlink(missing_ok=True)  # so that an interrupted run leaves no stale results
     logging.basicConfig(

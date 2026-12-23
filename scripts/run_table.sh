@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Reproduce the IA3 rows of Table 1 (ViT-B/16) or Table 2 (CLIP).
+# Reproduce the IA3 rows of the README's updated Table 1 (ViT-B/16) or of Table 2 (CLIP).
 #
 #   scripts/run_table.sh TABLE STREAM METHOD [SEED ...]
 #
-# TABLE   table1 or table2
-# STREAM  the task sequence: a config name in configs/TABLE (e.g., cifar100_t10, imagenet_r),
+# TABLE   table1         updated Table 1, prototype loss
+#         table1_linear  updated Table 1, linear head
+#         table2         Table 2 (CLIP)
+# STREAM  the task stream: a config name in configs/TABLE (e.g., cifar100_t10, imagenet_r),
 #         or "all"
 # METHOD  ewc_ia3, seq_ia3, joint_ia3, or "all"
-# SEED    default: 42 43 44 (the paper reports their mean)
+# SEED    default: 42 43 44 (the reported values are their mean)
 #
 # Joint-IA3 trains once on all classes, so in Table 1 it is run only with the 10-task
 # config of each dataset. Results go to
@@ -22,13 +24,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage="usage: $0 {table1|table2} {STREAM|all} {ewc_ia3|seq_ia3|joint_ia3|all} [SEED ...]"
+usage="usage: $0 {table1|table1_linear|table2} {STREAM|all} {ewc_ia3|seq_ia3|joint_ia3|all} [SEED ...]"
 [[ $# -ge 3 ]] || { echo "$usage" >&2; exit 1; }
 table=$1 stream=$2 method=$3
 shift 3
 seeds=("$@")
 [[ ${#seeds[@]} -eq 0 ]] && seeds=(42 43 44)
-[[ -d configs/$table ]] || { echo "unknown table: $table (choose table1 or table2)" >&2; exit 1; }
+case $table in
+  table1|table1_linear|table2) ;;
+  *) echo "unknown table: $table (choose table1, table1_linear or table2)" >&2; exit 1 ;;
+esac
 
 if [[ $stream == all ]]; then
   streams=()
@@ -50,7 +55,7 @@ esac
 for s in "${streams[@]}"; do
   for m in "${methods[@]}"; do
     # One joint run per dataset: skip the long-stream configs of Table 1.
-    if [[ $m == joint_ia3 && $table == table1 && $s != *_t10 ]]; then
+    if [[ $m == joint_ia3 && $table == table1* && $s != *_t10 ]]; then
       echo "Skipping joint_ia3 for $s: Joint-IA3 is run once per dataset, with its 10-task config."
       continue
     fi
@@ -58,7 +63,7 @@ for s in "${streams[@]}"; do
       "${PYTHON:-python}" -m ewc_ia3.train --config "configs/$table/$s.yaml" --method "$m" --seed "$seed" \
         --data-dir "${DATA_DIR:-data}" \
         --checkpoint "${CHECKPOINT:-checkpoints/vit_base_patch16_224.augreg_in21k.safetensors}" \
-        --output-dir "${OUTPUT_DIR:-outputs}/$table" ${SET:+--set $SET}
+        --output-dir "${OUTPUT_DIR:-outputs}" ${SET:+--set $SET}
     done
   done
 done

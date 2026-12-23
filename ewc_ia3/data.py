@@ -10,16 +10,15 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 from torchvision import datasets, transforms
 
-IMAGENET_MEAN = (0.485, 0.456, 0.406)
-IMAGENET_STD = (0.229, 0.224, 0.225)
 CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
 CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
 
-PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[1]
 CLASS_NAME_FILES = {"imagenet_r": "imagenet_r.txt", "imagenet_a": "imagenet_a100.txt"}
 
 
 def set_seed(seed: int) -> None:
+    """Seed Python, NumPy and PyTorch."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -27,6 +26,7 @@ def set_seed(seed: int) -> None:
 
 
 def seed_worker(_worker_id: int) -> None:
+    """Seed Python and NumPy in a loader worker from the seed that PyTorch gave it."""
     worker_seed = torch.initial_seed() % 2**32
     np.random.seed(worker_seed)
     random.seed(worker_seed)
@@ -38,21 +38,27 @@ def seeded_generator(seed: int) -> torch.Generator:
     return generator
 
 
-def vit_transforms(image_size: int = 224):
-    train = transforms.Compose([
-        transforms.RandomResizedCrop(image_size, scale=(0.7, 1.0)),
-        transforms.RandomHorizontalFlip(),
-        transforms.ColorJitter(0.4, 0.4, 0.4, 0.1),
-        transforms.ToTensor(),
-        transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
-    ])
-    evaluation = transforms.Compose([
-        transforms.Resize(image_size + 32),
-        transforms.CenterCrop(image_size),
-        transforms.ToTensor(),
-        transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
-    ])
-    return train, evaluation
+def vit_transforms(dataset: str, image_size: int = 224):
+    """Return the (training, evaluation) transforms of the ViT-B/16 streams.
+
+    They follow the official code of the EWC-LoRA baseline for each dataset. Training uses a
+    random resized crop and a horizontal flip; evaluation resizes the image (and, for ImageNet-R
+    and ImageNet-A-100, crops its center). Pixel values are not normalized: they stay in [0, 1].
+    """
+    if dataset == "cifar100":  # the 32x32 images are resized to the full input size
+        crop = transforms.RandomResizedCrop(image_size)
+        evaluation = [transforms.Resize(image_size)]
+    elif dataset == "imagenet_r":
+        crop = transforms.RandomResizedCrop(image_size)
+        evaluation = [transforms.Resize(image_size + 32), transforms.CenterCrop(image_size)]
+    elif dataset == "imagenet_a":
+        crop = transforms.RandomResizedCrop(image_size, scale=(0.05, 1.0))
+        evaluation = [transforms.Resize(image_size + 32, interpolation=transforms.InterpolationMode.BICUBIC),
+                      transforms.CenterCrop(image_size)]
+    else:
+        raise ValueError(f"unknown dataset {dataset!r}")
+    train = [crop, transforms.RandomHorizontalFlip(), transforms.ToTensor()]
+    return transforms.Compose(train), transforms.Compose([*evaluation, transforms.ToTensor()])
 
 
 def _to_rgb(image):
@@ -143,7 +149,7 @@ def class_names(dataset_name: str, dataset) -> list[str]:
     """
     if dataset_name == "cifar100":
         return [name.replace("_", " ") for name in dataset.classes]
-    path = PACKAGE_ROOT / "class_names" / CLASS_NAME_FILES[dataset_name]
+    path = REPO_ROOT / "class_names" / CLASS_NAME_FILES[dataset_name]
     names = [line.strip() for line in path.read_text().splitlines() if line.strip()]
     if len(names) != len(dataset.classes):
         raise ValueError(f"{path} lists {len(names)} names for {len(dataset.classes)} classes.")

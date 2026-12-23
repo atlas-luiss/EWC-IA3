@@ -1,4 +1,4 @@
-# Pinned versions with which this code reproduces the paper's runs (Python 3.12, CUDA 12.8 build of PyTorch).
+# Pinned versions with which this code reproduces the reported runs (Python 3.12, CUDA 12.8 build of PyTorch).
 torch==2.8.0
 torchvision==0.23.0
 timm==1.0.26

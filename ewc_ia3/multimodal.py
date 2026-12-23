@@ -38,6 +38,7 @@ LOG_SCALE_LIMIT = 6.0
 
 
 def normalize(x: torch.Tensor) -> torch.Tensor:
+    """Scale each feature vector to unit length."""
     return x / x.norm(dim=-1, keepdim=True).clamp_min(1e-12)
 
 
@@ -53,14 +54,18 @@ def clip_loss(model, images, labels, tokens, classes: Sequence[int], device) -> 
 
 @torch.no_grad()
 def clamp_log_scales(modules) -> None:
-    """Keep the log-scales finite and within [-6, 6] (a safeguard; exp(6) is about 400)."""
+    """Keep the log-scales within [-6, 6] (a safeguard; exp(6) is about 400).
+
+    NaN values stay NaN, so that the check of the next loss stops the run.
+    """
     for m in modules:
-        m.log_scale.copy_(torch.nan_to_num(m.log_scale.detach(), nan=0.0, posinf=LOG_SCALE_LIMIT,
-                                           neginf=-LOG_SCALE_LIMIT).clamp(-LOG_SCALE_LIMIT, LOG_SCALE_LIMIT))
+        m.log_scale.clamp_(-LOG_SCALE_LIMIT, LOG_SCALE_LIMIT)
 
 
 def train_task(model, modules, ewc: OnlineEWC, loader, tokens, classes, cfg: Config, device, task: int,
                estimate_fisher: bool) -> None:
+    """Train the IA3 adapters of both encoders on one task, with a fresh optimizer and a constant
+    learning rate."""
     if estimate_fisher:
         ewc.start_fisher_estimation()
     optimizer = torch.optim.Adam(ia3_parameters(modules), lr=cfg.lr, betas=tuple(cfg.betas), eps=cfg.eps,
@@ -93,6 +98,10 @@ def train_task(model, modules, ewc: OnlineEWC, loader, tokens, classes, cfg: Con
 
 @torch.no_grad()
 def predict(model, loader, text: torch.Tensor, classes: Sequence[int], device) -> tuple[np.ndarray, np.ndarray]:
+    """Return the predicted and the true labels of all images of ``loader``.
+
+    ``text`` holds the normalized text features of ``classes``, one row per class.
+    """
     model.eval()
     class_ids = np.asarray(list(classes), dtype=np.int64)
     preds, labels = [], []
@@ -104,6 +113,11 @@ def predict(model, loader, text: torch.Tensor, classes: Sequence[int], device) -
 
 
 def run(cfg: Config, device: torch.device) -> dict:
+    """Learn the tasks of the stream one after another and evaluate after each of them.
+
+    Returns the same results as ``ewc_ia3.vision.run`` and, with ``zero_shot: true``, the zero-shot
+    accuracy on each of the five datasets and their mean, in %.
+    """
     if cfg.zero_shot:
         check_zero_shot_data(cfg.zero_shot_root, cfg.zero_shot_datasets)
     set_seed(cfg.seed)
@@ -131,7 +145,9 @@ def run(cfg: Config, device: torch.device) -> dict:
         seen = sorted(set(seen) | set(classes))
         train_loader = make_loader(train_set, classes, batch_size=cfg.batch_size, num_workers=cfg.num_workers,
                                    shuffle=True, generator=generator)
-        # The Fisher is only needed when later tasks follow (not for joint training).
+        # The Fisher is only needed when later tasks follow (not for joint training). Seq-IA3 has no
+        # penalty, but estimates it as well, so that its attention is computed in the same way as for
+        # EWC-IA3 (see IA3MultiheadAttention).
         train_task(model, modules, ewc, train_loader, tokenize(classes), classes, cfg, device, t,
                    estimate_fisher=cfg.num_tasks > 1)
 

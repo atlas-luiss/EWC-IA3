@@ -83,24 +83,25 @@ def read_split_list(spec: dict) -> dict[str, str]:
 
 
 def extract(tar_path: Path, mapping: dict[str, str], out: Path) -> None:
+    """Extract the listed images of the archive to ``<out>/<split>/<wnid>/<file>``."""
     found = 0
     try:
-        tar = tarfile.open(tar_path)
-    except (tarfile.ReadError, EOFError) as error:
-        raise SystemExit(f"{tar_path} is not a readable archive ({error}). Delete it and run again without "
+        with tarfile.open(tar_path) as tar:
+            for member in tar:
+                if not member.isfile():
+                    continue
+                key = "/".join(member.name.split("/")[-2:])
+                split = mapping.get(key)
+                if split is None:
+                    continue
+                target = out / split / key
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(tar.extractfile(member).read())
+                found += 1
+    except (tarfile.ReadError, EOFError) as error:  # not an archive, or cut off by an interrupted download
+        reason = str(error).splitlines()[0].rstrip(":") if str(error) else "unexpected end of file"
+        raise SystemExit(f"{tar_path} is not a complete archive ({reason}). Delete it and run again without "
                          "--tar to download the official archive.") from None
-    with tar:
-        for member in tar:
-            if not member.isfile():
-                continue
-            key = "/".join(member.name.split("/")[-2:])
-            split = mapping.get(key)
-            if split is None:
-                continue
-            target = out / split / key
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(tar.extractfile(member).read())
-            found += 1
     if found != len(mapping):
         raise SystemExit(f"{tar_path} contains {found:,} of the {len(mapping):,} listed images: it is incomplete "
                          "or not the official archive. Delete it and run again without --tar to download the "
@@ -127,6 +128,7 @@ def content_digest(out: Path, mapping: dict[str, str]) -> str:
 
 
 def prepare_split(name: str, data_dir: Path, tar_path: Path | None, verify_only: bool) -> None:
+    """Download and extract ImageNet-R or ImageNet-A-100 (unless ``verify_only``) and check its images."""
     spec = SPLITS[name]
     out = data_dir / spec["folder"]
     mapping = read_split_list(spec)

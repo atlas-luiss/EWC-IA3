@@ -1,7 +1,7 @@
 """IA3 adapters: learned per-channel scales on the activations of a frozen Transformer.
 
 An IA3 gate rescales channel i of an activation h by exp(a_i). The log-scales a are the only
-trainable parameters; they start at zero, so the adapted model starts as the pre-trained one.
+trainable parameters; they start at zero, so the adapted model starts as the pretrained one.
 In every Transformer block we gate the query, key and value outputs, the output of the
 attention output projection, the hidden activation of the feed-forward network (after its
 non-linearity) and the output of the feed-forward network. This gives 82,944 parameters on
@@ -12,11 +12,12 @@ sum_p h'_{p,i} * dL/dh'_{p,i}, where h' = exp(a) * h is the gated activation and
 positions (tokens) that share a_i. Each gate evaluates this sum separately for every example n
 of the batch, from the activation gradients of an ordinary backward pass, and multiplies it by
 the batch size: the result is the gradient of example n's own loss whenever that loss depends
-only on example n's activations, as in CLIP's image encoder. With the in-batch prototypes of the
-ViT loss, the other images of the batch also contribute to each score. In CLIP's text encoder,
-the examples are the class prompts of the task, which the loss of every image uses, so the
-scores there are per prompt. Squared and averaged, these scores give the diagonal Fisher
-estimate of each task: see ``FisherAccumulator`` and ``ewc_ia3.ewc``.
+only on example n's activations, as in CLIP's image encoder and in the ViT with a linear head.
+With the prototype loss of the ViT, the in-batch prototypes let the other images of the batch
+contribute to each score as well. In CLIP's text encoder, the examples are the class prompts of
+the task, which the loss of every image uses, so the scores there are per prompt. Squared and
+averaged, these scores give the diagonal Fisher estimate of each task: see
+``FisherAccumulator`` and ``ewc_ia3.ewc``.
 """
 from __future__ import annotations
 
@@ -202,7 +203,7 @@ class IA3MultiheadAttention(IA3Module):
 def add_ia3_to_vit(model: nn.Module) -> list[IA3Module]:
     """Add IA3 gates, in place, to every block of a timm Vision Transformer and return the IA3 modules.
 
-    Load the pre-trained weights and freeze the model's own parameters before the call: the names
+    Load the pretrained weights and freeze the model's own parameters before the call: the names
     of the wrapped layers' parameters gain ``.base``, and freezing all parameters afterwards would
     also freeze the log-scales.
     """
@@ -217,9 +218,9 @@ def add_ia3_to_vit(model: nn.Module) -> list[IA3Module]:
 
 
 def add_ia3_to_clip(model: nn.Module) -> list[IA3Module]:
-    """Add IA3 gates, in place, to every block of both CLIP encoders (``visual`` and the text
-    ``transformer``) and return the IA3 modules. As for the ViT, load the pre-trained weights and
-    freeze the model's own parameters before the call.
+    """Add IA3 gates, in place, to every block of both encoders of a CLIP ViT model (``visual`` and
+    the text ``transformer``) and return the IA3 modules. As for the ViT, load the pretrained
+    weights and freeze the model's own parameters before the call.
     """
     if ia3_modules(model):
         raise ValueError("the model already has IA3 gates; get them with ia3_modules(model)")
