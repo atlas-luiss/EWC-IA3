@@ -153,7 +153,7 @@ bash scripts/run_table.sh table2 all all                      # Table 2 (CLIP): 
 python scripts/summarize.py                                   # Mean ± std across seeds, next to the reported values
 ```
 
-- **Run time:** On one A100, a ViT-B/16 run takes from about 10 minutes (ImageNet-A-100, $T=10$) to 1.5 hours (ImageNet-R, $T=100$), and all 45 runs of `table1` (or of `table1_linear`) take about 34 hours. The 27 runs of `table2` take about 7 hours. For a whole table, submit one job per task stream and method; [scripts/slurm_example.sbatch](scripts/slurm_example.sbatch) is a Slurm template.
+- **Run time:** On one A100, a ViT-B/16 run takes from about 10 minutes (ImageNet-A-100, $T=10$) to 1.5 hours (ImageNet-R, $T=100$), and all 45 runs of `table1` (or of `table1_linear`) take about 28 hours. The 27 runs of `table2` take about 7 hours. For a whole table, submit one job per task stream and method; [scripts/slurm_example.sbatch](scripts/slurm_example.sbatch) is a Slurm template.
 - **Checking your results:** The last column of `summarize.py` lists our runs with seed 42. On an A100, a run with seed 42 should match them exactly. Keep `num_workers: 4`, because the data-loading workers drive the random augmentation.
 - **Options:** `run_table.sh` reads the environment variables `DATA_DIR`, `CHECKPOINT`, `OUTPUT_DIR`, `PYTHON` and `SET`. `SET` holds extra overrides for `--set`, for example `SET="clip_download_root=/path/to/clip"`.
 

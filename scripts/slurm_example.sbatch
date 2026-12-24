@@ -3,7 +3,7 @@
 #   TABLE=table1 STREAM=cifar100_t10 METHOD=ewc_ia3 SEEDS="42 43 44" sbatch scripts/slurm_example.sbatch
 # TABLE is table1, table1_linear or table2 (see scripts/run_table.sh).
 # One stream and method with three seeds fits in the 12-hour limit below. All runs of table1 (or of
-# table1_linear) take about 34 A100-hours, so submit one job per stream and method.
+# table1_linear) take about 28 A100-hours, so submit one job per stream and method.
 #SBATCH --job-name=ewc-ia3
 #SBATCH --account=<your-account>
 #SBATCH --partition=<your-gpu-partition>
